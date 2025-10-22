@@ -112,12 +112,28 @@ class Booking:
         if not self.end_time:
             return False, "Время окончания обязательно"
         
-        if self.start_time >= self.end_time:
+        # Преобразуем строки в соответствующие типы для сравнения
+        booking_date_obj = self.booking_date
+        if isinstance(self.booking_date, str):
+            from datetime import datetime
+            booking_date_obj = datetime.strptime(self.booking_date, '%Y-%m-%d').date()
+        
+        start_time_obj = self.start_time
+        if isinstance(self.start_time, str):
+            from datetime import datetime
+            start_time_obj = datetime.strptime(self.start_time, '%H:%M:%S').time()
+        
+        end_time_obj = self.end_time
+        if isinstance(self.end_time, str):
+            from datetime import datetime
+            end_time_obj = datetime.strptime(self.end_time, '%H:%M:%S').time()
+        
+        if start_time_obj >= end_time_obj:
             return False, "Время начала должно быть раньше времени окончания"
         
         # Проверка на прошедшую дату
         today = date.today()
-        if self.booking_date < today:
+        if booking_date_obj < today:
             return False, "Нельзя бронировать стол на прошедшую дату"
         
         # Проверка статуса
@@ -159,18 +175,34 @@ class Booking:
         if not is_valid:
             raise ValueError(f"Ошибка валидации: {error_msg}")
         
+        # Преобразуем строки в соответствующие типы для сохранения в БД
+        booking_date_obj = booking.booking_date
+        if isinstance(booking.booking_date, str):
+            from datetime import datetime
+            booking_date_obj = datetime.strptime(booking.booking_date, '%Y-%m-%d').date()
+        
+        start_time_obj = booking.start_time
+        if isinstance(booking.start_time, str):
+            from datetime import datetime
+            start_time_obj = datetime.strptime(booking.start_time, '%H:%M:%S').time()
+        
+        end_time_obj = booking.end_time
+        if isinstance(booking.end_time, str):
+            from datetime import datetime
+            end_time_obj = datetime.strptime(booking.end_time, '%H:%M:%S').time()
+        
         # Проверка конфликтов времени
-        conflicts = Booking.check_time_conflicts(db, booking.table_id, booking.booking_date, 
-                                               booking.start_time, booking.end_time)
+        conflicts = Booking.check_time_conflicts(db, booking.table_id, booking_date_obj, 
+                                               start_time_obj, end_time_obj)
         if conflicts:
             raise ValueError("Выбранное время уже забронировано")
         
         data = {
             'user_id': booking.user_id,
             'table_id': booking.table_id,
-            'booking_date': booking.booking_date,
-            'start_time': booking.start_time,
-            'end_time': booking.end_time,
+            'booking_date': booking_date_obj,
+            'start_time': start_time_obj,
+            'end_time': end_time_obj,
             'status': booking.status,
             'notes': booking.notes.strip()
         }
@@ -316,6 +348,22 @@ class Booking:
         Returns:
             List[Booking]: Список конфликтующих бронирований
         """
+        # Преобразуем строки в соответствующие типы
+        booking_date_obj = booking_date
+        if isinstance(booking_date, str):
+            from datetime import datetime
+            booking_date_obj = datetime.strptime(booking_date, '%Y-%m-%d').date()
+        
+        start_time_obj = start_time
+        if isinstance(start_time, str):
+            from datetime import datetime
+            start_time_obj = datetime.strptime(start_time, '%H:%M:%S').time()
+        
+        end_time_obj = end_time
+        if isinstance(end_time, str):
+            from datetime import datetime
+            end_time_obj = datetime.strptime(end_time, '%H:%M:%S').time()
+        
         query = """
             SELECT * FROM bookings 
             WHERE table_id = %s 
@@ -328,7 +376,7 @@ class Booking:
             )
         """
         
-        params = [table_id, booking_date, start_time, start_time, end_time, end_time, start_time, end_time]
+        params = [table_id, booking_date_obj, start_time_obj, start_time_obj, end_time_obj, end_time_obj, start_time_obj, end_time_obj]
         
         if exclude_id:
             query += " AND id != %s"
